@@ -221,7 +221,7 @@ impl App {
         let result = (|| {
             let password = password(&state.profile)?;
             let started = now();
-            let (book, session) = Client::new(&state.origin)?.open(
+            let (book, mut session) = Client::new(&state.origin)?.open(
                 &state.username,
                 &password,
                 &state.method,

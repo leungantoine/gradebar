@@ -34,6 +34,7 @@ pub(super) struct Portal {
     default: usize,
     current_mark: String,
     charts: Option<Charts>,
+    assignment_titles: HashMap<(String, String, String), HashMap<String, String>>,
 }
 
 impl Portal {
@@ -117,10 +118,15 @@ impl Portal {
             default,
             current_mark,
             charts: published_class_charts(html),
+            assignment_titles: HashMap::new(),
         })
     }
 
-    pub(super) fn read(&self, client: &Client, requested: Option<&Period>) -> Result<Gradebook> {
+    pub(super) fn read(
+        &mut self,
+        client: &Client,
+        requested: Option<&Period>,
+    ) -> Result<Gradebook> {
         let choice = match requested {
             Some(period) => self
                 .choices
@@ -167,27 +173,35 @@ impl Portal {
             let visible: Vec<_> = list(&content["assignments"])
                 .filter(|a| !a["hideInPortal"].as_bool().unwrap_or(false))
                 .collect();
-            let titles = if visible
-                .iter()
-                .any(|a| !a["gradeBookId"].is_null() && assignment_title(a).is_empty())
-            {
-                let items = queries.transfer(
-                    &key,
-                    "pxp.course.content.items",
-                    "LoadWithOptions",
-                    json!({
-                        "loadOptions":{"sort":[{"selector":"due_date","desc":false}],
-                            "filter":[],"group":[{"Selector":"Week","desc":false}],
-                            "requireTotalCount":true,"userData":{}},
-                        "clientState":{},
-                    }),
-                );
-                items
-                    .map(|items| course_item_titles(&items))
-                    .unwrap_or_default()
+            // Overlapping grading periods can list the same assignment for the same class.
+            // Use titles from this sign-in while fetching scores for every period.
+            let class_id = text(&item["ID"]);
+            let mut local_titles = HashMap::new();
+            let titles = if class_id.is_empty() {
+                &mut local_titles
             } else {
-                HashMap::new()
+                self.assignment_titles
+                    .entry((text(&choice.school_id), text(&choice.org_year), class_id))
+                    .or_default()
             };
+            if visible.iter().any(|assignment| {
+                let id = text(&assignment["gradeBookId"]);
+                !id.is_empty()
+                    && !titles.contains_key(&id)
+                    && assignment_title(assignment).is_empty()
+            }) && let Ok(items) = queries.transfer(
+                &key,
+                "pxp.course.content.items",
+                "LoadWithOptions",
+                json!({
+                    "loadOptions":{"sort":[{"selector":"due_date","desc":false}],
+                        "filter":[],"group":[{"Selector":"Week","desc":false}],
+                        "requireTotalCount":true,"userData":{}},
+                    "clientState":{},
+                }),
+            ) {
+                titles.extend(course_item_titles(&items));
+            }
             let assignments = visible
                 .into_iter()
                 .map(|value| {

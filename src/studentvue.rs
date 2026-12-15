@@ -118,8 +118,8 @@ impl Session {
         }
     }
 
-    pub fn read(&self, period: Option<&Period>) -> Result<Gradebook> {
-        match &self.backend {
+    pub fn read(&mut self, period: Option<&Period>) -> Result<Gradebook> {
+        match &mut self.backend {
             Backend::Json(token) => self.client.json_gradebook(token, period),
             Backend::Soap { username, password } => self.client.soap(username, password, period),
             Backend::Portal(portal) => portal.read(&self.client, period),
@@ -332,7 +332,7 @@ impl Client {
         if period.is_some_and(|p| p.source != "Portal") {
             return Err(Error::PeriodUnavailable);
         }
-        let portal = Portal::login(&self, username, password)?;
+        let mut portal = Portal::login(&self, username, password)?;
         let book = portal.read(&self, period)?;
         Ok((
             book,
