@@ -28,22 +28,25 @@ Gradebar uses StudentVUE JSON sign-in with HTTP Basic credentials and a Bearer t
 
 ## Install
 
-Gradebar requires Python 3.10+, secret-tool, and a running Secret Service keyring. On Arch Linux, libsecret provides secret-tool. Run ./gradebar from this directory, or link it into your user bin directory.
+Build with a stable Rust toolchain and a C compiler. At runtime, Gradebar uses secret-tool and a running Secret Service keyring. On Arch Linux, libsecret provides secret-tool.
 
 ```sh
-mkdir -p "$HOME/.local/bin"
-ln -s "$PWD/gradebar" "$HOME/.local/bin/gradebar"
+cargo build --release --locked
+install -Dm755 target/release/gradebar "$HOME/.local/bin/gradebar"
 ```
+
+From the checkout, `./gradebar` also runs the release build. The Rust app reads the existing Gradebar cache and keyring entries.
 
 ### Waybar
 
-Add "custom/gradebar" to one of your Waybar module lists and add the module below. Click it to open Alacritty.
+Add "custom/gradebar" to one of your Waybar module lists and add the module below. The module streams the selected period's grades from one process, with a new display every five seconds. Click it to open Alacritty.
 
 ```jsonc
 "custom/gradebar": {
-  "exec": "$HOME/.local/bin/gradebar bar",
+  "exec": "exec \"$HOME/.local/bin/gradebar\" bar --watch",
   "return-type": "json",
-  "interval": 5,
+  "restart-interval": 5,
+  "exec-on-event": false,
   "min-length": 18,
   "max-length": 18,
   "on-click": "alacritty --class gradebar --title Gradebar -e \"$HOME/.local/bin/gradebar\""
