@@ -1,0 +1,7 @@
+[Unit]
+Description=Refresh available StudentVUE gradebooks
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/gradebar auto-sync
+TimeoutStartSec=15min

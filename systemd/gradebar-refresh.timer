@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Gradebar at user sign-in and every two hours
+
+[Timer]
+OnStartupSec=1min
+OnCalendar=*-*-* 00/2:00:00
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
